@@ -1,11 +1,12 @@
--- KeyFalls - Modelo Físico Simplificado
--- Compatível com MySQL 8.0.16 ou superior
-
 CREATE DATABASE IF NOT EXISTS keyfalls
   CHARACTER SET utf8mb4
   COLLATE utf8mb4_unicode_ci;
 
 USE keyfalls;
+
+-- =====================================================
+-- 1. LOCAIS E FUNCIONÁRIOS
+-- =====================================================
 
 CREATE TABLE local_prova (
     id_local INT NOT NULL AUTO_INCREMENT,
@@ -23,6 +24,10 @@ CREATE TABLE funcionario (
     PRIMARY KEY (id_funcionario),
     UNIQUE (cpf)
 ) ENGINE=InnoDB;
+
+-- =====================================================
+-- 2. CONCURSOS, CARGOS E PROVAS
+-- =====================================================
 
 CREATE TABLE concurso (
     id_concurso INT NOT NULL AUTO_INCREMENT,
@@ -70,6 +75,10 @@ CREATE TABLE questao (
     CHECK (gabarito IN ('A', 'B', 'C', 'D', 'E'))
 ) ENGINE=InnoDB;
 
+-- =====================================================
+-- 3. SALAS DE PROVA
+-- =====================================================
+
 CREATE TABLE sala (
     id_sala INT NOT NULL AUTO_INCREMENT,
     numero VARCHAR(10) NOT NULL,
@@ -85,6 +94,10 @@ CREATE TABLE sala (
     FOREIGN KEY (id_cargo)
         REFERENCES cargo (id_cargo)
 ) ENGINE=InnoDB;
+
+-- =====================================================
+-- 4. CANDIDATOS E INSCRIÇÕES
+-- =====================================================
 
 CREATE TABLE candidato (
     id_candidato INT NOT NULL AUTO_INCREMENT,
@@ -120,6 +133,10 @@ CREATE TABLE inscricao (
     CHECK (nota_total IS NULL OR nota_total >= 0)
 ) ENGINE=InnoDB;
 
+-- =====================================================
+-- 5. RESULTADOS E RESPOSTAS
+-- =====================================================
+
 CREATE TABLE resultado_prova (
     num_inscricao INT NOT NULL,
     id_prova INT NOT NULL,
@@ -152,6 +169,10 @@ CREATE TABLE resposta (
     )
 ) ENGINE=InnoDB;
 
+-- =====================================================
+-- 6. RECURSOS
+-- =====================================================
+
 CREATE TABLE recurso (
     id_recurso INT NOT NULL AUTO_INCREMENT,
     num_inscricao INT NOT NULL,
@@ -165,6 +186,10 @@ CREATE TABLE recurso (
         REFERENCES questao (id_questao),
     CHECK (resultado IN ('PENDENTE', 'DEFERIDO', 'INDEFERIDO'))
 ) ENGINE=InnoDB;
+
+-- =====================================================
+-- 7. BOLETOS E ISENÇÕES
+-- =====================================================
 
 CREATE TABLE boleto (
     id_boleto INT NOT NULL AUTO_INCREMENT,
@@ -191,3 +216,94 @@ CREATE TABLE isencao (
         REFERENCES inscricao (num_inscricao),
     CHECK (resultado IN ('PENDENTE', 'DEFERIDO', 'INDEFERIDO'))
 ) ENGINE=InnoDB;
+
+
+-- =====================================================
+-- 8. FUNCIONALIDADE: ALOCAÇÃO DE CANDIDATOS
+-- =====================================================
+
+DELIMITER $$
+
+CREATE PROCEDURE alocar_candidato(
+    IN p_num_inscricao INT,
+    IN p_id_sala INT
+)
+BEGIN
+    -- Verifica se a inscrição existe
+    IF NOT EXISTS (
+        SELECT 1
+        FROM inscricao
+        WHERE num_inscricao = p_num_inscricao
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Inscrição não encontrada';
+    END IF;
+
+    -- Verifica se a sala existe
+    IF NOT EXISTS (
+        SELECT 1
+        FROM sala
+        WHERE id_sala = p_id_sala
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Sala não encontrada';
+    END IF;
+
+    -- Verifica se o cargo da inscrição corresponde ao da sala
+    IF NOT EXISTS (
+        SELECT 1
+        FROM inscricao i
+        INNER JOIN sala s
+            ON s.id_sala = p_id_sala
+            AND s.id_cargo = i.id_cargo
+        WHERE i.num_inscricao = p_num_inscricao
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'O cargo da inscrição não corresponde ao cargo da sala';
+    END IF;
+
+    -- Realiza a alocação do candidato
+    UPDATE inscricao
+    SET id_sala = p_id_sala
+    WHERE num_inscricao = p_num_inscricao;
+
+END$$
+
+
+-- =====================================================
+-- 9. FUNCIONALIDADE: ALOCAÇÃO DE FUNCIONÁRIOS
+-- =====================================================
+
+CREATE PROCEDURE alocar_funcionario(
+    IN p_id_funcionario INT,
+    IN p_id_sala INT
+)
+BEGIN
+    -- Verifica se o funcionário existe
+    IF NOT EXISTS (
+        SELECT 1
+        FROM funcionario
+        WHERE id_funcionario = p_id_funcionario
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Funcionário não encontrado';
+    END IF;
+
+    -- Verifica se a sala existe
+    IF NOT EXISTS (
+        SELECT 1
+        FROM sala
+        WHERE id_sala = p_id_sala
+    ) THEN
+        SIGNAL SQLSTATE '45000'
+        SET MESSAGE_TEXT = 'Sala não encontrada';
+    END IF;
+
+    -- Realiza a alocação do funcionário
+    UPDATE sala
+    SET id_funcionario = p_id_funcionario
+    WHERE id_sala = p_id_sala;
+
+END$$
+
+DELIMITER ;
