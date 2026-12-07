@@ -94,4 +94,100 @@ CREATE TABLE candidato (
     login VARCHAR(50) NOT NULL,
     senha VARCHAR(255) NOT NULL,
     bairro VARCHAR(80),
-)
+    cidade VARCHAR(80),
+    PRIMARY KEY (id_candidato),
+    UNIQUE (cpf),
+    UNIQUE (email),
+    UNIQUE (login)
+) ENGINE=InnoDB;
+
+CREATE TABLE inscricao (
+    num_inscricao INT NOT NULL AUTO_INCREMENT,
+    id_candidato INT NOT NULL,
+    id_cargo INT NOT NULL,
+    id_sala INT,
+    presente BOOLEAN NOT NULL DEFAULT FALSE,
+    nota_total DECIMAL(7,2),
+    classificado BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (num_inscricao),
+    UNIQUE (id_candidato, id_cargo),
+    FOREIGN KEY (id_candidato)
+        REFERENCES candidato (id_candidato),
+    FOREIGN KEY (id_cargo)
+        REFERENCES cargo (id_cargo),
+    FOREIGN KEY (id_sala)
+        REFERENCES sala (id_sala),
+    CHECK (nota_total IS NULL OR nota_total >= 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE resultado_prova (
+    num_inscricao INT NOT NULL,
+    id_prova INT NOT NULL,
+    acertos SMALLINT NOT NULL DEFAULT 0,
+    erros SMALLINT NOT NULL DEFAULT 0,
+    nota DECIMAL(6,2) NOT NULL DEFAULT 0,
+    aprovado BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (num_inscricao, id_prova),
+    FOREIGN KEY (num_inscricao)
+        REFERENCES inscricao (num_inscricao),
+    FOREIGN KEY (id_prova)
+        REFERENCES prova (id_prova),
+    CHECK (acertos >= 0),
+    CHECK (erros >= 0),
+    CHECK (nota >= 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE resposta (
+    num_inscricao INT NOT NULL,
+    id_questao INT NOT NULL,
+    resposta_marcada CHAR(1),
+    PRIMARY KEY (num_inscricao, id_questao),
+    FOREIGN KEY (num_inscricao)
+        REFERENCES inscricao (num_inscricao),
+    FOREIGN KEY (id_questao)
+        REFERENCES questao (id_questao),
+    CHECK (
+        resposta_marcada IS NULL OR
+        resposta_marcada IN ('A', 'B', 'C', 'D', 'E')
+    )
+) ENGINE=InnoDB;
+
+CREATE TABLE recurso (
+    id_recurso INT NOT NULL AUTO_INCREMENT,
+    num_inscricao INT NOT NULL,
+    id_questao INT NOT NULL,
+    justificativa TEXT NOT NULL,
+    resultado VARCHAR(15) NOT NULL DEFAULT 'PENDENTE',
+    PRIMARY KEY (id_recurso),
+    FOREIGN KEY (num_inscricao)
+        REFERENCES inscricao (num_inscricao),
+    FOREIGN KEY (id_questao)
+        REFERENCES questao (id_questao),
+    CHECK (resultado IN ('PENDENTE', 'DEFERIDO', 'INDEFERIDO'))
+) ENGINE=InnoDB;
+
+CREATE TABLE boleto (
+    id_boleto INT NOT NULL AUTO_INCREMENT,
+    num_inscricao INT NOT NULL,
+    valor DECIMAL(10,2) NOT NULL,
+    vencimento DATE NOT NULL,
+    pago BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (id_boleto),
+    UNIQUE (num_inscricao),
+    FOREIGN KEY (num_inscricao)
+        REFERENCES inscricao (num_inscricao),
+    CHECK (valor >= 0)
+) ENGINE=InnoDB;
+
+CREATE TABLE isencao (
+    id_isencao INT NOT NULL AUTO_INCREMENT,
+    num_inscricao INT NOT NULL,
+    resultado VARCHAR(15) NOT NULL DEFAULT 'PENDENTE',
+    data_resultado DATE,
+    email_enviado BOOLEAN NOT NULL DEFAULT FALSE,
+    PRIMARY KEY (id_isencao),
+    UNIQUE (num_inscricao),
+    FOREIGN KEY (num_inscricao)
+        REFERENCES inscricao (num_inscricao),
+    CHECK (resultado IN ('PENDENTE', 'DEFERIDO', 'INDEFERIDO'))
+) ENGINE=InnoDB;
